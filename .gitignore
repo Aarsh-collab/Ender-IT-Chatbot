@@ -1,0 +1,88 @@
+# -------------------------
+# Python
+# -------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pkl
+*.db-journal
+*.sqlite3
+
+# Virtual environments
+venv/
+.env/
+.venv/
+env/
+ENV/
+*.env
+
+# Byte-compiled / cache
+*.egg-info/
+*.egg
+dist/
+build/
+pip-wheel-metadata/
+*.lock
+
+# -------------------------
+# FastAPI / Uvicorn
+# -------------------------
+*.log
+*.pid
+
+# -------------------------
+# SQLite database
+# -------------------------
+usersData.db
+
+# -------------------------
+# VSCode
+# -------------------------
+.vscode/
+.history/
+*.code-workspace
+
+# -------------------------
+# macOS
+# -------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# -------------------------
+# Node (Frontend)
+# -------------------------
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+frontend/.vercel/
+frontend/.cache/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment overrides
+frontend/.env*
+app/.env*
+*.local
+
+# -------------------------
+# Gigantic models / static
+# -------------------------
+app/static/*.pdf
+current_jobs/
+company_data/
+
+# -------------------------
+# Python tooling
+# -------------------------
+.mypy_cache/
+.pytest_cache/
+coverage.xml
+htmlcov/
+.coverage
