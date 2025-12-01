@@ -2,13 +2,13 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 import pymupdf
 import io
 from app.services.resume_parser import ollamaLLMParser
-from app.services.job_matcher import ollamaJobMatch
 from app.db import models
 from app.core.utils import find_missing
 from sqlalchemy.orm import Session
-import json
 from app.db.database import get_db
-
+from app.services.chatbot_engine import chatbotLLM
+from app.services.job_matcher import ollamaJobMatch
+from app.core.jobInfoPuller import load_job_descriptions
 
 router = APIRouter()
 
@@ -20,9 +20,11 @@ async def jobsearch(session_id: str, file: UploadFile = File(...), db: Session =
     if not user:
         raise HTTPException(status_code=404, detail="session not found")
 
+    # ---- READ PDF ----
     content = await file.read()
     pdf_stream = io.BytesIO(content)
-    try: 
+
+    try:
         doc = pymupdf.open(stream=pdf_stream, filetype="pdf")
     except Exception:
         raise HTTPException(status_code=400, detail="invalid PDF file")
@@ -31,53 +33,39 @@ async def jobsearch(session_id: str, file: UploadFile = File(...), db: Session =
     for page in doc:
         resume_text += page.get_text()
 
+    # ---- PARSE RESUME ----
     parsed_resume = ollamaLLMParser(resume_text)
 
-    # If your parser can fail, guard here
     if isinstance(parsed_resume, dict) and parsed_resume.get("error"):
         return {"status": "parser_error", "detail": parsed_resume}
 
-    # Load current jobs PDF → text (simple for now)
-    pdf = pymupdf.open("current_jobs/current_jobs.pdf")
-    job_text = ""
-    for page in pdf:
-        job_text += page.get_text()
-
-    # Compute missing fields BEFORE matching
+    # ---- FIND MISSING FIELDS ----
     missing = find_missing(parsed_resume)
 
-
-
-    if missing:
-        # keep your current JSON response
-
-        user.missing = missing
-        db.commit()
-        return {
-            "session_id": session_id,
-            "status": "need_more_info",
-            "missing": missing,
-            "prompt": f"I couldn't find: {', '.join(missing)}. Please provide them as JSON (e.g., {{\"name\":\"...\", \"email\":\"...\", \"phone_number\":\"...\", \"skills\":[\"Python\",\"SQL\"]}})."
-        }
-
-    # if no missing -> do matching
-    candidate_str = json.dumps(parsed_resume, ensure_ascii=False)
-    matches = ollamaJobMatch(job_text, candidate_str)
-
-
-    user.parsed=parsed_resume
-    user.answers= user.answers or {}         
-    user.status="collecting"
-    user.missing = missing 
-
-
+    # ---- SAVE TO DB ----
+    user.parsed = parsed_resume
+    user.answers = user.answers or {}
+    user.missing = missing
+    user.status = "awaiting_missing" if missing else "parsed_complete"
 
     db.commit()
     db.refresh(user)
 
+    # ---- RETURN ONLY STATE ----
+    if missing:
+        question = "I parsed your resume. I still need the following missing fields: " + ", ".join(missing)
+        response = chatbotLLM(question, parsed_resume, None)
+        return {"response": response}
+
+    # ---- NO MISSING FIELDS → TRIGGER JOB MATCH ----
+    job_descriptions = load_job_descriptions()
+
+    job_matches = ollamaJobMatch(job_descriptions, parsed_resume)
+
+    question = "Here is the parsed resume and job matches. Create a friendly recruiter-style summary."
+    response = chatbotLLM(question, parsed_resume, job_matches)
 
     return {
-        "session_id": session_id,
-        "status": "matched",
-        "matches": matches
+        "response": response,
+        "matches": job_matches
     }

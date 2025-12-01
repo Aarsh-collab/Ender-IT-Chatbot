@@ -7,7 +7,19 @@ def find_missing(parsed: dict):
     p = _normalize_keys(parsed)
     missing = []
 
-    required_scalar = ["name", "email", "phone_number", "work_experience"]
+    required_scalar = [
+    "name",
+    "email",
+    "phone_number",
+#    "work_experience",
+#    "preferences",
+    "visa_status",
+    "salary_expectation",
+    "desired_location",
+    "availability",
+    "experience_level",
+    "work_authorization",
+]
 
     for k in required_scalar:
         if not p.get(k):

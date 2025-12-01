@@ -29,4 +29,4 @@ app.include_router(company.router)
 
 @app.get("/")
 async def root():
-    return {"message": "EnderIT Backend Running"}
+    return {"message": "EnderIT Backend Running"}           

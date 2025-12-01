@@ -1,4 +1,4 @@
-from database import Base
+from app.db.database import Base
 from sqlalchemy import Column, String, JSON
 import uuid
 from sqlalchemy import Column, String, JSON, ForeignKey, DateTime

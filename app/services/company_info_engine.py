@@ -3,15 +3,24 @@ from langchain_core.prompts import ChatPromptTemplate
 import pymupdf
 from langchain_core.output_parsers import JsonOutputParser
 
-pdf = pymupdf.open("company_data/Ender IT overview.pdf.pdf")
-text = ''
-for page in pdf:
-    text += page.get_text()
+from pathlib import Path
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
+COMPANY_PDF = STATIC_DIR / "company_info.pdf"
+
+def load_company_text():
+    pdf = pymupdf.open(str(COMPANY_PDF))
+    text = ""
+    for page in pdf:
+        text += page.get_text()
+    return text
+
+company_text = load_company_text()
 
 def ollamaInfo(question):
     model = OllamaLLM(model='llama3.2:latest')
     parser = JsonOutputParser()
-    
+    text = load_company_text()
     template = """
     You are a helpful assistant that provides information about the company Ender IT.
     Here is the company information: {company_info}

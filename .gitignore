@@ -16,6 +16,7 @@ venv/
 env/
 ENV/
 *.env
+*.env2
 
 # Byte-compiled / cache
 *.egg-info/

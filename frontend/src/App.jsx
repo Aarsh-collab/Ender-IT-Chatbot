@@ -1,96 +1,59 @@
-import { useState, useRef, useEffect } from "react";
-import { sendMessage } from "./api"
+import { useState, useEffect } from "react";
+import ChatWindow from "./components/chat/ChatWindow";
+import { createSession, sendSessionMessage } from "./api";
 
 function App() {
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState("");
-  const endRef = useRef(null);
   const [sessionId, setSessionId] = useState(null);
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
 
+  let hasCreated = false;
+
+  // Create session on load
   useEffect(() => {
-    async function initSession() {
-      const res = await fetch("http://127.0.0.1:8000/session", { method: "POST" });
-      const data = await res.json();
-      setSessionId(data.session_id);
+    if (hasCreated) return;
+    hasCreated = true;
+
+    async function init() {
+      const sid = await createSession();
+      setSessionId(sid);
     }
-    initSession();
+    init();
   }, []);
-  const handleSend = async () => {
-  if (!input.trim()) return;
-
-  // Add user message
-  setMessages((prev) => [...prev, { sender: "user", text: input }]);
-  setInput("");
-
-    try {
-    const response = await sendMessage(sessionId, input);
-    console.log("Backend response:", response);
-    const botMessage = response.reply || "No reply received.";
-    setMessages((prev) => [
-      ...prev,
-      { sender: "bot", text: botMessage },
-    ]);
-  } catch (error) {
-    setMessages((prev) => [...prev,
-      { sender: "bot", text: "Sorry, something went wrong." },
-    ]);
-  }
-};
 
   return (
-    <div className="fixed top-0 left-0 flex flex-col h-screen w-screen bg-black text-white">
-      <header className="p-4 text-center font-semibold border-b border-gray-800">
-        Ender-IT Chatbot
-      </header>
 
-      <main className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden px-6 pb-4 space-y-3 justify-start">
-        {messages.length === 0 ? (
-          <div className="text-gray-500 text-sm text-center mt-auto">
-            [Chat messages will appear here]
-          </div>
-        ) : (
-          messages.map((msg, i) => (
-            <div
-              key={i}
-              className={`flex ${
-                msg.sender === "user" ? "justify-end" : "justify-start"
-              }`}
-            >
-              <div
-                className={`max-w-[80%] break-words ${
-                  msg.sender === "user"
-                    ? "bg-orange-400 text-white px-4 py-2 rounded-2xl rounded-br-none"
-                    : "text-white"
-                }`}
-              >
-                {msg.text}
-              </div>
-            </div>
-          ))
+    
+    <div className="w-screen min-h-screen relative overflow-y-auto overflow-x-hidden bg-[#0a0a0a] text-[#e5e5e5] flex items-center justify-center transition-all duration-700">
+
+      {/* BACKGROUND SHAPES */}
+      <div className="pointer-events-none absolute inset-0">
+        {/* Soft radial glow */}
+        <div className="absolute top-1/4 left-1/3 w-[600px] h-[600px] bg-[#1e3a8a33] rounded-full blur-[120px]"></div>
+
+        {/* Orange glow */}
+        <div className="absolute bottom-1/4 right-1/3 w-[500px] h-[500px] bg-[#ff7a1833] rounded-full blur-[120px]"></div>
+
+        {/* Diagonal lines */}
+        <div className="absolute top-0 left-0 w-full h-full opacity-[0.05]">
+          <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-[#ffffff55] to-transparent rotate-2"></div>
+          <div className="absolute bottom-0 right-0 w-full h-[2px] bg-gradient-to-r from-transparent via-[#ffffff55] to-transparent -rotate-2"></div>
+          <div className="absolute top-1/3 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-[#ffffff33] to-transparent rotate-1"></div>
+          <div className="absolute bottom-1/3 right-0 w-full h-[2px] bg-gradient-to-r from-transparent via-[#ffffff33] to-transparent -rotate-1"></div>
+        </div>
+      </div>
+
+      {/* CHAT WINDOW */}
+      <div className="w-full max-w-4xl h-[90vh] relative z-10 mt-10">
+        {sessionId && (
+          <ChatWindow
+            sessionId={sessionId}
+            sendMessageToBackend={(msg) => sendSessionMessage(sessionId, msg)}
+          />
         )}
-        <div ref={endRef} />
-      </main>
+      </div>
 
-      <footer className="p-4 bg-black flex gap-2 border-t border-orange-400">
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          type="text"
-          placeholder="Type your message..."
-          className="flex-1 bg-neutral-900 text-white border border-gray-700 rounded-lg p-2 focus:outline-none"
-        />
-        <button
-          onClick={handleSend}
-          className="bg-orange-400 px-4 py-2 rounded-lg font-medium hover:bg-orange-400 transition"
-        >
-          Send
-        </button>
-      </footer>
     </div>
+      
+
   );
 }
 
