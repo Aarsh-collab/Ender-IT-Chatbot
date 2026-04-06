@@ -1,48 +1,114 @@
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_ollama import OllamaLLM
+from langchain_openai import ChatOpenAI
+
+
+def _normalize_array(value):
+    """
+    Forces any array-like structure into a clean list.
+    Handles:
+    - proper lists
+    - dicts with numeric keys
+    - legacy nested dicts
+    """
+    if value is None:
+        return []
+
+    if isinstance(value, list):
+        return value
+
+    if isinstance(value, dict):
+        # unwrap legacy nesting
+        if len(value) == 1 and isinstance(next(iter(value.values())), dict):
+            value = next(iter(value.values()))
+
+        if all(str(k).isdigit() for k in value.keys()):
+            return list(value.values())
+
+    return []
+
+
+def normalize_parsed_resume(parsed: dict) -> dict:
+    """
+    Enforces a stable schema regardless of LLM variability.
+    """
+    parsed = dict(parsed)
+
+    we = parsed.get("work_experience")
+
+    # unwrap legacy company_names_and_roles
+    if isinstance(we, dict) and "company_names_and_roles" in we:
+        we = we.get("company_names_and_roles")
+
+    parsed["work_experience"] = _normalize_array(we)
+
+    parsed.setdefault("skills", [])
+    parsed.setdefault("preferences", {})
+
+    return parsed
+
 
 def ollamaLLMParser(resume_text: str):
-    model = OllamaLLM(model="gemma3:latest")
+    model = ChatOpenAI(model="gpt-4.1-mini", temperature=0)
     parser = JsonOutputParser()
 
-    template = template = """
-        You are a resume parser. Return ONLY valid JSON (no code fences).
-        If a value is missing from the resume, set its status to "unset".
-        Return real JSON — the block below is just a schema example.
+    template = """
+        You are a resume parser.
 
-        Schema (example):
+        Return ONLY valid JSON.
+        Do NOT include explanations, markdown, or code fences.
+
+        IMPORTANT RULES:
+        - Always use ARRAYS for multi-item fields.
+        - Never use objects with numeric keys.
+        - Never nest work experience inside another field.
+        - If a value is missing, use null.
+
+        Canonical schema (you MUST follow this structure):
+
         {{
-        "name": "string",
-        "email": "string",
-        "phone_number": "string",
-        "skills": ["string", "..."],
-        "education": "string",
-        "work_experience": "string",
-        "company_names_and_roles": [{{"company": "string", "role": "string", "start": "string|null", "end": "string|null"}}],
+        "name": null,
+        "email": null,
+        "phone_number": null,
+        "skills": [],
+        "education": null,
+        "work_experience": [
+            {{
+            "company": null,
+            "role": null,
+            "start": null,
+            "end": null,
+            "description": null
+            }}
+        ],
         "preferences": {{
-            "work_mode": {{"status": "value|unset", "value": "string|null"}},
-            "locations": {{"status": "value|unset", "value": ["string"]}},
-            "salary_expectation": {{"status": "value|unset|range", "min": "int|null", "max": "int|null", "currency": "USD", "period": "year"}},
-            "visa_status": {{"status": "value|unset", "value": "string|null"}},
-            "seniority": {{"status": "value|unset", "value": "string|null"}},
-            "job_type": {{"status": "value|unset", "value": "string|null"}},
-            "timezone": {{"status": "value|unset", "value": "string|null"}},
-            "commute_max_minutes": {{"status": "value|unset", "value": "int|null"}},
-            "interview_availability": {{"status": "value|unset", "value": "string|null"}},
-            "willing_to_relocate": {{"status": "value|unset", "value": "string|null"}}
+            "work_mode": {{ "value": null }},
+            "locations": {{ "value": [] }},
+            "salary_expectation": {{
+            "min": null,
+            "max": null,
+            "currency": "USD",
+            "period": "year"
+            }},
+            "visa_status": {{ "value": null }},
+            "seniority": {{ "value": null }},
+            "job_type": {{ "value": null }},
+            "timezone": {{ "value": null }},
+            "commute_max_minutes": {{ "value": null }},
+            "interview_availability": {{ "value": null }},
+            "willing_to_relocate": {{ "value": null }}
         }}
         }}
 
-        Resume: {resume_text}
+        Resume text:
+        {resume_text}
         """
     prompt = ChatPromptTemplate.from_template(template)
-
     chain = prompt | model | parser
+
     try:
-        return chain.invoke({"resume_text": resume_text})
+        raw = chain.invoke({"resume_text": resume_text})
+        return normalize_parsed_resume(raw)
     except Exception as e:
-        # parser throws if model doesn't output JSON
-        # you can still fall back to manual cleaning if you want
         raw = (prompt | model).invoke({"resume_text": resume_text})
         return {"raw_response": raw, "error": str(e)}

@@ -1,4 +1,4 @@
-from langchain_ollama.llms import OllamaLLM
+from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 import pymupdf
 from langchain_core.output_parsers import JsonOutputParser
@@ -18,7 +18,7 @@ def load_company_text():
 company_text = load_company_text()
 
 def ollamaInfo(question):
-    model = OllamaLLM(model='llama3.2:latest')
+    model = ChatOpenAI(model="gpt-4.1-mini", temperature=0)
     parser = JsonOutputParser()
     text = load_company_text()
     template = """
